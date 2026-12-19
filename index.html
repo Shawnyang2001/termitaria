@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="robots" content="noindex,nofollow"><title>螱境南北巢 | Termitaria</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status:has(#status-notice[style*="block"]) #status-splash { display: none }
+#status { background: radial-gradient(ellipse at center,#382515,#130f0a) }
+#status-progress { accent-color: #efbc68; max-width: 460px }
+#status-notice {
+	background-color: #281d12;
+	border-radius: 0.5rem;
+	border: 1px solid #b89453;
+	color: #fff1ca;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+#field-input {
+	position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left));
+	display: flex; gap: 6px; align-items: end; z-index: 4; user-select: none; -webkit-user-select: none;
+	-webkit-touch-callout: none; touch-action: none;
+}
+#field-input [hidden], #field-input[hidden], #rotate-note[hidden] { display: none }
+#field-input button, #rotate-note {
+	min-width: 44px; min-height: 44px; padding: 4px 7px; font: bold 14px system-ui;
+	color: #fff3cd; background: #232017f5; border: 1px solid #b89453; border-radius: 7px;
+	box-shadow: 0 2px 0 #110f0a; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+#field-input .held, #field-input button:active { background: #ffdc8d; color: #241907 }
+#field-toggle { opacity: .88 }
+@media (orientation:landscape) {
+	#field-input { align-items: center; bottom: 50%; transform: translateY(50%) }
+	html[data-scene="SurfaceForage"] #field-input, html[data-scene="TopDownFlight"] #field-input { bottom: max(8px, env(safe-area-inset-bottom)); transform: none; align-items: end }
+}
+#tools.narrow { grid-template-columns: repeat(2, minmax(44px, auto)) }
+#field-panel { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; max-width: calc(100vw - 80px) }
+#directions, #tools { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px }
+#tools { grid-template-columns: repeat(5, minmax(44px, auto)) }
+#directions button { font-size: 21px }
+#directions button:first-child { grid-column: 2 }
+#directions button:nth-child(2) { grid-column: 1 }
+#rotate-note { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 4; white-space: nowrap }
+@media (orientation: landscape) { #rotate-note { display: none } }
+@media (max-width: 540px) { #tools { grid-template-columns: repeat(4, minmax(44px, auto)) } }
+		#loading{display:grid;justify-items:center;gap:10px;color:#ffd590;font:16px system-ui}#loading strong{font-size:24px;letter-spacing:.09em}#loading img{height:clamp(50px,20vh,110px);border-radius:20%}#loading span{color:#e8d2ae}#status:has(#status-notice[style*="block"]) #loading{display:none}#status-progress{bottom:13%;height:10px}</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	</head>
+	<body>
+		<canvas id="canvas" width="1280" height="720">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<div id="field-input" hidden>
+			<button id="field-toggle" aria-controls="field-panel"></button>
+			<div id="field-panel" hidden><div id="directions"></div><div id="tools"></div><button id="field-mode"></button></div>
+		</div>
+		<button id="rotate-note" hidden></button>
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<div id="loading"><img src="index.icon.png" alt=""><strong>螱境南北巢</strong><span>野外觀察試玩版 · 建議橫放手機</span><span id="percent">首次載入約 64 MB</span></div>
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+// Compiled into the public playtest shell. Keep the game mixer for sound effects.
+(() => {
+	const Audio = window.AudioContext || window.webkitAudioContext;
+	if (!Audio) return;
+	let context, gain, source, volume = 1, requested, revision = 0;
+	let pending, nextIndex, nextBuffer;
+	function stop() {
+		++revision;
+		requested = null;
+		pending?.abort();
+		pending = null;
+		if (source) {
+			source.onended = null;
+			source.stop();
+			source.disconnect();
+			source = null;
+		}
+	}
+	async function read(index, signal) {
+		const response = await fetch('music-' + index + '.mp3', {signal});
+		if (!response.ok) throw Error('Music HTTP ' + response.status);
+		return context.decodeAudioData(await response.arrayBuffer());
+	}
+	async function play() {
+		if (!requested || !context || pending || source) return;
+		const [index, seconds, ended] = requested;
+		const token = revision;
+		const loader = new AbortController();
+		pending = loader;
+		try {
+			const buffer = nextIndex === index && nextBuffer ? nextBuffer : await read(index, loader.signal);
+			if (revision !== token) return;
+			nextBuffer = null;
+			source = context.createBufferSource();
+			source.buffer = buffer;
+			source.connect(gain);
+			source.onended = () => {
+				if (token === revision) ended(index);
+			};
+			source.start(0, 0, Math.min(seconds, buffer.duration));
+			// Stage only the next song, never four decoded tracks at once.
+			nextIndex = (index + 1) % 4;
+			const preload = await read(nextIndex, loader.signal);
+			if (token === revision) nextBuffer = preload;
+		} catch (error) {
+			if (!loader.signal.aborted) console.warn('Music', error.message);
+		} finally {
+			if (pending === loader) pending = null;
+		}
+	}
+	function unlock() {
+		if (!context) {
+			context = new Audio({latencyHint:'playback'});
+			gain = context.createGain();
+			gain.gain.value = volume;
+			gain.connect(context.destination);
+		}
+		if (context.state !== 'running') context.resume().catch(() => {});
+		play();
+	}
+	for (const type of ['pointerdown', 'touchend', 'keydown']) {
+		window.addEventListener(type, event => { if (event.isTrusted) unlock(); }, {capture:true, passive:true});
+	}
+	document.addEventListener('visibilitychange', () => {
+		if (!context) return;
+		if (document.hidden) context.suspend().catch(() => {});
+		else unlock();
+	});
+	window.termitariaMusic = {
+		select(index, seconds, ended) {
+			stop();
+			requested = [index, seconds, ended];
+			play();
+		},
+		volume(value) {
+			volume = value;
+			if (gain) gain.gain.setTargetAtTime(value, context.currentTime, 0.012);
+		},
+		stop
+	};
+})();
+
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":53835748,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
+if (touchScreen) {
+	// Keep the internal resolution stable while Safari/Chrome resize their toolbars.
+	GODOT_CONFIG.canvasResizePolicy = 0;
+	const screen = document.querySelector('#canvas');
+	const bounds = document.createElement('div');
+	bounds.style.cssText = 'position:fixed;visibility:hidden;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+	document.body.appendChild(bounds);
+	function fit() {
+		const safe = bounds.getBoundingClientRect();
+		const view = window.visualViewport;
+		const x = Math.max(safe.left, view?.offsetLeft || 0);
+		const y = Math.max(safe.top, view?.offsetTop || 0);
+		const w = Math.min(safe.right, view ? view.offsetLeft + view.width : innerWidth) - x;
+		const h = Math.min(safe.bottom, view ? view.offsetTop + view.height : innerHeight) - y;
+		const scale = Math.min(w/1280,h/720);
+		if (!(scale>0)) return;
+		Object.assign(screen.style, {position:'fixed', width:1280*scale+'px', height:720*scale+'px',
+			left:x+(w-1280*scale)/2+'px', top:y+(h-720*scale)/2+'px'});
+	}
+	fit();
+	window.addEventListener('resize',fit);
+	window.visualViewport?.addEventListener('resize',fit);
+	window.addEventListener('orientationchange',()=>{requestAnimationFrame(fit); setTimeout(fit,350);});
+	document.addEventListener('fullscreenchange',fit);
+}
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setupTouch() {
+	if (!touchScreen) return;
+	const canvas = document.getElementById('canvas');
+	const dock = document.getElementById('field-input');
+	const panel = document.getElementById('field-panel');
+	const toggle = document.getElementById('field-toggle');
+	const hint = document.getElementById('rotate-note');
+	dock.hidden = false;
+	hint.hidden = false;
+	hint.onclick = () => hint.hidden = true;
+	const active = new Map();
+	function send(code, pressed) {
+		const key = code === 'Equal' ? '=' : code === 'Minus' ? '-' : code.startsWith('Key') ? code.slice(3).toLowerCase() :
+			code.startsWith('Digit') ? code.slice(5) : code === 'Space' ? ' ' : code;
+		const keyCode = ({Escape:27, Tab:9, Space:32, Equal:187, Minus:189})[code] || key.toUpperCase().charCodeAt(0);
+		canvas.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup',
+			{code, key, keyCode, which:keyCode, bubbles:true, cancelable:true}));
+	}
+	function release(id) {
+		const entry = active.get(id);
+		if (!entry) return;
+		active.delete(id);
+		entry.button.classList.remove('held');
+		send(entry.code, false);
+	}
+	function releaseAll() { for (const id of active.keys()) release(id); }
+	function add(group, code, zh, en) {
+		const button = document.createElement('button');
+		button.dataset.code = code;
+		button.dataset.zh = zh;
+		button.dataset.en = en || zh;
+		button.onpointerdown = e => {
+			e.preventDefault();
+			if (button.classList.contains('held')) return;
+			button.setPointerCapture(e.pointerId);
+			canvas.focus({preventScroll:true});
+			button.classList.add('held');
+			active.set(e.pointerId, {button, code});
+			send(code, true);
+		};
+		button.onpointerup = button.onpointercancel = button.onlostpointercapture = e => release(e.pointerId);
+		document.getElementById(group).appendChild(button);
+	}
+	for (const [key,label] of [['W','↑'],['A','←'],['S','↓'],['D','→']]) add('directions','Key'+key,label);
+	for (const args of [
+		['Space','時間','Time'],['Digit2','2×'],['Digit4','4×'],['Digit1','1×'],['Escape','返回','Esc'],
+		['Tab','側欄','Panel'],['KeyH','筆記','Notes'],['KeyC','圖鑑','Guide'],['KeyM','棲地','Map'],['KeyO','總覽','Nests'],
+		['KeyE','直控','Pilot'],['KeyF','聚焦','Focus'],['KeyR','回巢','Home'],['Equal','＋'],['Minus','−'],
+		['KeyQ','觀察','View'],['KeyG','挖掘','Dig'],['KeyB','防守','Guard'],['KeyX','取消','Erase']
+	]) add('tools', ...args);
+	const mode = document.getElementById('field-mode');
+	const full = document.createElement('button');
+	panel.appendChild(full);
+	full.hidden = !document.fullscreenEnabled;
+	full.onclick = async () => {
+		releaseAll();
+		try {
+			if (document.fullscreenElement) await document.exitFullscreen();
+			else await document.documentElement.requestFullscreen();
+			if (!panel.hidden) toggle.click();
+		} catch (error) { console.warn(error.message); }
+	};
+	document.addEventListener('fullscreenchange', localize);
+	window.addEventListener('orientationchange', releaseAll);
+	let walk = false;
+	let lastScene = '';
+	function localize() {
+		const scene = document.documentElement.dataset.scene;
+		if (scene !== lastScene) {
+			releaseAll();
+			lastScene = scene;
+			walk = false;
+		}
+		const home = scene === 'UndergroundNest';
+		const surface = scene === 'SurfaceForage';
+		const flight = scene === 'TopDownFlight';
+		const movement = surface || flight || (home && walk);
+		document.getElementById('directions').hidden = !movement;
+		mode.hidden = !home;
+		const show = home ? (walk ? ['KeyE','KeyF','Space','Escape'] : null) :
+			surface ? ['KeyR','Escape'] : flight ? ['Space','Escape','KeyR'] : ['Space','Escape'];
+		document.getElementById('tools').classList.toggle('narrow', !!show);
+		for (const tool of document.querySelectorAll('#tools button')) {
+			tool.hidden = show ? !show.includes(tool.dataset.code) : tool.dataset.code === 'KeyR';
+		}
+		const en = document.documentElement.lang === 'en';
+		for (const button of dock.querySelectorAll('[data-code]')) button.textContent = en ? button.dataset.en : button.dataset.zh;
+		full.textContent = document.fullscreenElement ? (en ? 'Exit' : '縮小') : (en ? 'Full' : '全螢幕');
+		mode.textContent = walk ? (en ? 'Tools' : '工具') : (en ? 'Move' : '移動');
+		const space = dock.querySelector('[data-code=Space]');
+		space.textContent = home ? (en ? 'Time' : '時間') : (en ? 'Next' : '繼續');
+		toggle.textContent = panel.hidden ? (en ? 'Keys' : '按鍵') : (en ? 'Hide' : '收合');
+		toggle.setAttribute('aria-expanded', String(!panel.hidden));
+		hint.textContent = en ? 'Rotate for a larger view  ×' : '橫放手機可放大畫面　×';
+	}
+	mode.onclick = () => { releaseAll(); walk = !walk; localize(); canvas.focus({preventScroll:true}); };
+	toggle.onclick = () => {
+		releaseAll();
+		panel.hidden = !panel.hidden;
+		localize();
+		canvas.focus({preventScroll:true});
+	};
+	dock.oncontextmenu = e => e.preventDefault();
+	window.addEventListener('blur', releaseAll);
+	document.addEventListener('visibilitychange', releaseAll);
+	window.addEventListener('pagehide', releaseAll);
+	new MutationObserver(localize).observe(document.documentElement,{attributes:true, attributeFilter:['lang','data-scene']});
+	localize();
+}
+
+// Only the tab holding this origin's save lock may mount the Godot IDBFS.
+async function startExclusive(options) {
+	if (!navigator.locks) {
+		if (!confirm('此瀏覽器無法保護多分頁存檔，請先關閉其他遊戲分頁再繼續。\nClose other game tabs before continuing.')) throw Error('已取消載入 · Cancelled');
+		return engine.startGame(options);
+	}
+	return new Promise((resolve, reject) => {
+		const note = setTimeout(() => {
+			setStatusNotice('另一個分頁正在遊玩。請先在該頁存檔並關閉，這裡會自動接手。\nSave and close the other game tab to continue here.');
+			setStatusMode('notice');
+		}, 350);
+		navigator.locks.request('termitaria-save', async () => {
+			clearTimeout(note);
+			setStatusMode('progress');
+			await engine.startGame(options);
+			resolve();
+			// Releasing at pagehide could race an outgoing write. The browser
+			// releases the lock when the owning document is destroyed.
+			await new Promise(() => {});
+		}).catch(err => { clearTimeout(note); reject(err); });
+	});
+}
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		startExclusive({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;if(document.getElementById("percent"))document.getElementById("percent").textContent = "載入中 "+Math.floor(100*current/total)+"% · 約 64 MB";
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+			setupTouch();
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
