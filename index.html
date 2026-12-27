@@ -280,7 +280,7 @@ function startGrove() {
 		ratio = Math.max(ratio,Math.min(1,current/total));
 		bar.value = ratio;
 		digits.textContent = Math.floor(ratio*100)+'%';
-		label.textContent = ratio>=1 ? '正在喚醒蟻巢…' : '載入遊戲中 · 151 MB';
+		label.textContent = ratio>=1 ? '正在喚醒蟻巢…' : '載入遊戲中 · 20 MB';
 		moveTrain();
 	}
 	function stop(){
@@ -303,7 +303,7 @@ function groveError(message) {
 	notice.appendChild(retry);
 }
 		</script>
-		<script src="index.js?v=bec43f162c1a902e" onerror="groveError('無法取得遊戲引擎，請檢查網路連線。')"></script>
+		<script src="index.js?v=ce765abd58ed7d2e" onerror="groveError('無法取得遊戲引擎，請檢查網路連線。')"></script>
 		<script>
 // Compiled into the public playtest shell. Keep the game mixer for sound effects.
 (() => {
@@ -387,7 +387,7 @@ function groveError(message) {
 	};
 })();
 
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":141689288,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9756188,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
 if (touchScreen) {
@@ -417,6 +417,104 @@ if (touchScreen) {
 }
 if (typeof Engine !== "undefined") {
 const engine = new Engine(GODOT_CONFIG);
+// The initial pack contains the complete prologue and title. Godot mounts each
+// additional pack once, after all of its chunks have passed integrity checks.
+window.grovePacks = (() => {
+  const loads = new Map(), received = new Map();
+  const groups = {habitat:["habitat"], library:["library"], nest:["habitat","nest","library"]};
+  const names = {
+    habitat:["準備棲地地圖","Preparing habitats"],
+    library:["準備漫畫圖鑑","Preparing the comic library"],
+    nest:["準備巢穴與生態事件","Preparing the nest and field events"]
+  };
+  const en = () => document.documentElement.lang.startsWith("en");
+  let active, result = "", progress;
+  function update() {
+    if (!active) return;
+    let done = 0, total = 0;
+    for (const pack of groups[active]) {
+      done += received.get(pack) || 0;
+      for (const part of gameFile.parts[pack+".pck"]) total += part.size;
+    }
+    progress.value = done/total;
+    title.textContent = names[active][+en()] + "  ·  " + Math.floor(progress.value*100) + "%";
+  }
+  function load(pack) {
+    if (!loads.has(pack)) {
+      loads.set(pack,(async()=>{
+        const response=await gameFile(pack+".pck");
+        const reader=response.body.getReader();
+        const data=new Uint8Array(gameFile.parts[pack+".pck"].reduce((n,p)=>n+p.size,0));
+        let offset=0;
+        for (;;) {
+          const {done,value}=await reader.read();
+          if (done) break;
+          data.set(value,offset);
+          offset+=value.length;
+          received.set(pack,offset);
+          update();
+        }
+        if (offset!==data.length) throw Error("Incomplete resource pack");
+        engine.copyToFS("/"+pack+".pck",data.buffer);
+      })().catch(error=>{
+        loads.delete(pack);
+        received.delete(pack);
+        throw error;
+      }));
+    }
+    return loads.get(pack);
+  }
+  const dialog=document.createElement("dialog");
+  dialog.id="grove-transfer";
+  dialog.style.cssText="color:#fff1ca;background:#281c13;border:2px solid #c69b5c;border-radius:18px;width:min(76vw,410px);padding:24px;text-align:center;font:600 17px system-ui";
+  const title=document.createElement("div");
+  title.setAttribute("role","status");
+  progress=document.createElement("progress");
+  progress.style.cssText="width:100%;margin:16px 0;accent-color:#8dcc96";
+  const cancel=document.createElement("button"), retry=document.createElement("button");
+  for (const b of [cancel,retry]) b.style.cssText="background:#5d4026;color:#fff2cb;border:1px solid #c59a60;border-radius:12px;padding:12px 24px;margin:4px;font:inherit;cursor:pointer";
+  dialog.append(title,progress,retry,cancel);
+  document.body.append(dialog);
+  let request=0;
+  function finish(value) {
+    request++;
+    result=value;
+    active=null;
+    dialog.close();
+    document.getElementById("canvas").focus({preventScroll:true});
+  }
+  function begin(group) {
+    const ticket=++request;
+    active=group;
+    result="";
+    retry.hidden=true;
+    cancel.textContent=en()?"Back":"返回";
+    update();
+    const timer=setTimeout(()=>{if (ticket===request && !dialog.open) dialog.showModal()},180);
+    Promise.all(groups[group].map(load)).then(()=>{
+      if(ticket===request) finish("ready");
+    },()=>{
+      if(ticket!==request) return;
+      active=null;
+      title.textContent=en()?"Could not load. Check your connection.":"素材下載中斷，請檢查連線。";
+      retry.hidden=false;
+      retry.textContent=en()?"Retry":"重試";
+      retry.onclick=()=>begin(group);
+      if (!dialog.open) dialog.showModal();
+    }).finally(()=>clearTimeout(timer));
+  }
+  dialog.oncancel=e=>{ e.preventDefault(); finish("cancel") };
+  cancel.onclick=()=>finish("cancel");
+  return {
+    begin, status:()=>result,
+    warm(group) {
+      if (navigator.connection?.saveData) return;
+      // No competing network requests until after the first interactive frame.
+      for (const pack of groups[group]) load(pack).catch(()=>{});
+    }
+  };
+})();
+
 
 (function () {
 	const garden = document.getElementById('grove');
