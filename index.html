@@ -8,10 +8,10 @@
 		<meta name="robots" content="noindex,nofollow"><title>螱境南北巢 | Termitaria</title>
 		<meta property="og:title" content="螱境南北巢 | Termitaria: North &amp; South">
 		<meta property="og:description" content="白蟻生態策略模擬 — 經營乾木白蟻、臺灣家白蟻與臺灣土白蟻的地下王國">
-		<meta property="og:image" content="https://shawnyang2001.github.io/termitaria/og-cover.jpg?v=20261227">
+		<meta property="og:image" content="https://shawnyang2001.github.io/termitaria/og-cover.jpg?v=20261227b">
 		<meta property="og:type" content="website">
 		<meta name="twitter:card" content="summary_large_image">
-		<meta name="twitter:image" content="https://shawnyang2001.github.io/termitaria/og-cover.jpg?v=20261227">
+		<meta name="twitter:image" content="https://shawnyang2001.github.io/termitaria/og-cover.jpg?v=20261227b">
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -174,8 +174,8 @@ body {
 @media (orientation: landscape) { #rotate-note { display: none } }
 @media (max-width: 540px) { #tools { grid-template-columns: repeat(4, minmax(44px, auto)) } }
 		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png?v=20261227" />
-<link rel="apple-touch-icon" href="index.apple-touch-icon.png?v=20261227"/>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png?v=20261227b" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png?v=20261227b"/>
 
 	</head>
 	<body>
@@ -280,7 +280,7 @@ function startGrove() {
 		ratio = Math.max(ratio,Math.min(1,current/total));
 		bar.value = ratio;
 		digits.textContent = Math.floor(ratio*100)+'%';
-		label.textContent = ratio>=1 ? '正在喚醒蟻巢…' : '載入遊戲中 · 74 MB';
+		label.textContent = ratio>=1 ? '正在喚醒蟻巢…' : '載入遊戲中 · 151 MB';
 		moveTrain();
 	}
 	function stop(){
@@ -303,7 +303,7 @@ function groveError(message) {
 	notice.appendChild(retry);
 }
 		</script>
-		<script src="index.js?v=e43c667382f262d2" onerror="groveError('無法取得遊戲引擎，請檢查網路連線。')"></script>
+		<script src="index.js?v=bec43f162c1a902e" onerror="groveError('無法取得遊戲引擎，請檢查網路連線。')"></script>
 		<script>
 // Compiled into the public playtest shell. Keep the game mixer for sound effects.
 (() => {
@@ -387,7 +387,7 @@ function groveError(message) {
 	};
 })();
 
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":64624376,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":141689288,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
 if (touchScreen) {
