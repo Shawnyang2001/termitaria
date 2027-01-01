@@ -159,6 +159,28 @@ body {
 }
 #field-input .held, #field-input button:active { background: #ffdc8d; color: #241907 }
 #field-toggle { opacity: .88 }
+#phone-copy {
+    display:none; position:fixed; box-sizing:border-box; z-index:2; overflow-y:auto;
+    background:#f4eddd; color:#243022; padding:14px 18px; border-radius:12px;
+    font:clamp(17px,4.7vw,22px)/1.6 system-ui,sans-serif; white-space:pre-line;
+    overflow-wrap:anywhere; touch-action:pan-y; overscroll-behavior:contain;
+}
+#phone-copy strong {display:block; font-size:1.12em; margin-bottom:6px; color:#664620}
+@media (orientation:portrait) {
+    #phone-copy:not([hidden]) {display:block}
+}
+@media (orientation:landscape) {
+    #field-input.tight:has(#field-panel[hidden]) {
+        bottom:22%; transform:none;
+    }
+    html[data-scene="TopDownFlight"] #field-input.tight:has(#field-panel[hidden]),
+    html[data-scene="SurfaceForage"] #field-input.tight:has(#field-panel[hidden]) {
+        bottom:max(8px,env(safe-area-inset-bottom));
+    }
+}
+@media (max-height:370px) {
+    #field-panel {max-height:88dvh;overflow-y:auto;touch-action:pan-y}
+}
 @media (orientation:landscape) {
 	#field-input { align-items: center; bottom: 50%; transform: translateY(50%) }
 	html[data-scene="SurfaceForage"] #field-input, html[data-scene="TopDownFlight"] #field-input { bottom: max(8px, env(safe-area-inset-bottom)); transform: none; align-items: end }
@@ -188,6 +210,7 @@ body {
 			<div id="field-panel" hidden><div id="directions"></div><div id="tools"></div><button id="field-mode"></button></div>
 		</div>
 		<button id="rotate-note" hidden></button>
+        <article id="phone-copy" hidden><strong></strong><div></div></article>
 		<noscript>
 			Your browser does not support JavaScript.
 		</noscript>
@@ -303,7 +326,7 @@ function groveError(message) {
 	notice.appendChild(retry);
 }
 		</script>
-		<script src="index.js?v=c953719871eea4ec" onerror="groveError('無法取得遊戲引擎，請檢查網路連線。')"></script>
+		<script src="index.js?v=b5b8924994fe676f" onerror="groveError('無法取得遊戲引擎，請檢查網路連線。')"></script>
 		<script>
 // Compiled into the public playtest shell. Keep the game mixer for sound effects.
 (() => {
@@ -387,9 +410,9 @@ function groveError(message) {
 	};
 })();
 
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10163992,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10178664,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
-const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
+const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches || Math.min(window.screen.width,window.screen.height) <= 540;
 if (touchScreen) {
 	// Keep the internal resolution stable while Safari/Chrome resize their toolbars.
 	GODOT_CONFIG.canvasResizePolicy = 0;
@@ -397,6 +420,18 @@ if (touchScreen) {
 	const bounds = document.createElement('div');
 	bounds.style.cssText = 'position:fixed;visibility:hidden;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
 	document.body.appendChild(bounds);
+    const reader = document.querySelector('#phone-copy');
+    const profile = window.termitariaViewport = {
+        scale:1, onFit:null,
+        get portrait() {return matchMedia('(orientation:portrait)').matches;},
+        read(title, body) {
+            reader.hidden = !body;
+            reader.firstElementChild.textContent = title;
+            reader.lastElementChild.textContent = body;
+            reader.scrollTop = 0;
+            fit();
+        }
+    };
 	function fit() {
 		const safe = bounds.getBoundingClientRect();
 		const view = window.visualViewport;
@@ -406,8 +441,21 @@ if (touchScreen) {
 		const h = Math.min(safe.bottom, view ? view.offsetTop + view.height : innerHeight) - y;
 		const scale = Math.min(w/1280,h/720);
 		if (!(scale>0)) return;
-		Object.assign(screen.style, {position:'fixed', width:1280*scale+'px', height:720*scale+'px',
-			left:x+(w-1280*scale)/2+'px', top:y+(h-720*scale)/2+'px'});
+		// CSS pixels already account for device density. Keep pointer mapping and
+        // the simulation fixed while reflowing text inside the actual safe frame.
+        const stacked = profile.portrait && !reader.hidden;
+        const dock = document.getElementById('field-input');
+        dock.classList.toggle('tight', w - 1280*scale < 106);
+        const top = y + (stacked ? Math.min(72, h*.1) : (h-720*scale)/2);
+        Object.assign(screen.style, {position:'fixed', width:1280*scale+'px', height:720*scale+'px',
+            left:x+(w-1280*scale)/2+'px', top:top+'px'});
+        const copyTop = top+720*scale+10;
+        Object.assign(reader.style,{top:copyTop+'px',left:(x+10)+'px',width:(w-20)+'px',
+            height:Math.max(0,y+h-copyTop-64)+'px'});
+        if (profile.scale !== scale) {
+            profile.scale = scale;
+            profile.onFit?.(scale);
+        }
 	}
 	fit();
 	window.addEventListener('resize',fit);
